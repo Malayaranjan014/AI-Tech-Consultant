@@ -1,0 +1,7 @@
+CONSULTANT: Thanks for joining. Tell me what you want from the website this quarter.
+CLIENT: Honestly the search is bad. Customers can't find plumbers near them. Make the search better.
+CONSULTANT: Better how? Sorting, filters, speed?
+CLIENT: I don't know, just better. Maybe by distance. Also I want a contact form where people can upload photos of their problem.
+CLIENT: And please change the logo in the header, we have a new one. I'll send the file.
+CONSULTANT: Anything you do not want touched?
+CLIENT: Don't touch the pricing page. Budget is tight so keep it cheap.

@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Knowledge Brain</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--card:#f5f5f7;--acc:#2f5bea;--bd:#ddd;--warn:#b45309}
+@media(prefers-color-scheme:dark){:root{--bg:#16171a;--fg:#eee;--mut:#9a9aa3;--card:#222428;--bd:#33363c;--acc:#7b9bff;--warn:#f59e0b}}
+body{font:16px system-ui;background:var(--bg);color:var(--fg);max-width:760px;margin:0 auto;padding:16px}
+nav button{background:none;border:0;color:var(--mut);font:inherit;padding:8px 12px;cursor:pointer}
+nav button.on{color:var(--acc);border-bottom:2px solid var(--acc)}
+.msg{background:var(--card);border-radius:10px;padding:12px;margin:10px 0;white-space:pre-wrap}
+.me{background:var(--acc);color:#fff;margin-left:20%}
+.src a{color:var(--acc);font-size:13px;display:block}.warn{color:var(--warn);font-size:14px}
+input,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+button.go{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:10px 16px;margin-top:8px;cursor:pointer}
+.stat{color:var(--mut);font-size:13px}
+</style></head><body>
+<h2>Knowledge Brain</h2><div class="stat" id="stats"></div>
+<nav><button id="b1" class="on" onclick="tab(1)">Ask</button><button id="b2" onclick="tab(2)">Expert tasks</button><button id="b3" onclick="tab(3)">Updates</button></nav>
+<div id="t1"><div id="chat"></div><input id="q" placeholder="Ask anything about the product..." onkeydown="if(event.key==='Enter')ask()"><button class="go" onclick="ask()">Ask</button></div>
+<div id="t2" hidden><p class="stat">Questions the Brain could not answer. Your answer is saved into its memory.</p><div id="tasks"></div></div>
+<div id="t3" hidden><button class="go" onclick="sync()">Check for changes now</button><pre id="sync" class="stat"></pre></div>
+<script>
+const $=id=>document.getElementById(id), H={'Content-Type':'application/json'};
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function tab(n){for(let i=1;i<4;i++){$('t'+i).hidden=i!==n;$('b'+i).className=i===n?'on':''}if(n==2)loadTasks();if(n==3)syncStatus()}
+async function stats(){const r=await (await fetch('/v1/stats')).json();$('stats').textContent=`${r.articles} articles · ${r.image_captions} screenshots understood · ${r.open_tasks} open expert tasks · $${r.llm_cost_usd} spent`}
+async function ask(){const q=$('q').value.trim();if(!q)return;$('q').value='';
+ $('chat').insertAdjacentHTML('beforeend',`<div class="msg me">${esc(q)}</div>`);
+ const r=await (await fetch('/v1/ask',{method:'POST',headers:H,body:JSON.stringify({question:q})})).json();
+ let h=`<div class="msg">${esc(r.answer)}`;
+ if(!r.answerable)h+=`<div class="warn">⚠ Not sure. Sent to a human expert (task #${r.task_id}).</div>`;
+ h+=`<div class="src">${r.sources.map(s=>`<a href="${s.url}" target="_blank" rel="noopener">${s.expert?'👤 ':s.kind==='image'?'🖼 ':'📄 '}${esc(s.title)}</a>`).join('')}</div></div>`;
+ $('chat').insertAdjacentHTML('beforeend',h);stats()}
+async function loadTasks(){const r=await (await fetch('/v1/tasks')).json();
+ $('tasks').innerHTML=r.tasks.map(t=>`<div class="msg"><b>#${t.id}</b> ${esc(t.question)}<textarea id="a${t.id}" rows="3" placeholder="Your answer"></textarea><button class="go" onclick="reply(${t.id})">Save answer</button></div>`).join('')||'<p class="stat">No open tasks 🎉</p>'}
+async function reply(id){const a=$('a'+id).value.trim();if(!a)return;await fetch(`/v1/tasks/${id}/answer`,{method:'POST',headers:H,body:JSON.stringify({answer:a})});loadTasks();stats()}
+async function sync(){await fetch('/v1/sync',{method:'POST'});$('sync').textContent='Started...';setTimeout(syncStatus,1500)}
+async function syncStatus(){const r=await (await fetch('/v1/sync/status')).json();$('sync').textContent=JSON.stringify(r,null,2)}
+stats();
+</script></body></html>

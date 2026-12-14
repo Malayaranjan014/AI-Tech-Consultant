@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meeting to Scope</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--card:#f5f5f7;--acc:#2f5bea;--bd:#ddd;--ok:#15803d;--warn:#b45309;--bad:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#16171a;--fg:#eee;--mut:#9a9aa3;--card:#222428;--bd:#33363c;--acc:#7b9bff;--ok:#4ade80;--warn:#f59e0b;--bad:#f87171}}
+*{box-sizing:border-box}body{font:15px system-ui;background:var(--bg);color:var(--fg);max-width:900px;margin:0 auto;padding:16px}
+textarea,input,select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 14px;margin:8px 8px 0 0;cursor:pointer}button.alt{background:var(--card);color:var(--fg)}
+.box{background:var(--card);border-radius:10px;padding:12px;margin:10px 0}.mut{color:var(--mut);font-size:13px}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--bd);padding:6px;text-align:left;font-size:14px}pre{white-space:pre-wrap;font:14px system-ui;margin:0}
+.tag{font-size:11px;border-radius:99px;padding:1px 8px;background:var(--bg);margin-left:4px}.row{display:flex;gap:8px}.row>*{flex:1}
+</style></head><body>
+<h2>Meeting → Scope of Work</h2>
+<div class="row"><select id="proj" onchange="open_()"></select><input id="pname" placeholder="New project name"><button onclick="newp()" style="flex:0">Create</button></div>
+<div class="box"><b>Add a meeting transcript</b> <span class="mut">(first = version 1; later ones update the scope)</span>
+<input id="title" placeholder="Meeting title (e.g. Kickoff)" style="margin:6px 0"><textarea id="tx" rows="7" placeholder="Paste transcript..."></textarea>
+<button id="go" onclick="add()">Build / update scope</button><span id="busy" class="mut"></span></div>
+<div id="vers"></div><div id="view"></div>
+<script>
+const $=i=>document.getElementById(i),H={'Content-Type':'application/json'};let P=null;
+const esc=s=>{const d=document.createElement('div');d.textContent=s??'';return d.innerHTML};
+async function plist(){const l=await (await fetch('/api/projects')).json();$('proj').innerHTML='<option value="">Choose project...</option>'+l.map(p=>`<option value="${p.id}">${esc(p.name)} (${p.versions} versions)</option>`).join('')}
+async function newp(){const n=$('pname').value.trim();if(!n)return;const r=await (await fetch('/api/projects',{method:'POST',headers:H,body:JSON.stringify({name:n})})).json();await plist();$('proj').value=r.id;open_()}
+async function open_(){const id=$('proj').value;if(!id){P=null;$('vers').innerHTML='';return}P=await (await fetch('/api/projects/'+id)).json();
+ $('vers').innerHTML=P.versions.map(v=>`<button class="alt" onclick="show(${v.version})">v${v.version} · ${v.status}</button>`).join('');if(P.versions.length)show(P.versions.length);else $('view').innerHTML=''}
+async function add(){if(!P){alert('Choose or create a project');return}$('busy').textContent=' Agents working (about a minute)...';$('go').disabled=true;
+ const r=await fetch(`/api/projects/${P.id}/transcripts`,{method:'POST',headers:H,body:JSON.stringify({title:$('title').value||'Meeting',text:$('tx').value})});
+ $('busy').textContent='';$('go').disabled=false;if(!r.ok){alert((await r.json()).detail);return}$('tx').value='';await open_();plist()}
+function show(n){const v=P.versions[n-1],f=1.15;const title=id=>(v.requirements.find(r=>r.id===id)||{}).title||id;
+ const ap=id=>(v.feasibility.find(x=>x.requirement_id===id)||{}).approach||'?';
+ const c=v.changes;
+ $('view').innerHTML=`<div class="box"><b>Version ${v.version}</b> · status <b>${v.status}</b>${v.approved_by?' by '+esc(v.approved_by):''} · cost $${v.cost_usd}
+ ${v.status==='in_review'?`<div><input id="who" placeholder="Your name" style="max-width:240px;display:inline-block"><button onclick="act(${n},'approve')">Approve</button><button class="alt" onclick="act(${n},'reject')">Reject</button></div>`:''}
+ ${v.status==='approved'?`<a href="/api/projects/${P.id}/versions/${n}/export?doc=proposal" target="_blank">Open proposal</a> · <a href="/api/projects/${P.id}/versions/${n}/export?doc=scope" target="_blank">Open scope</a>`:'<div class="mut">Nothing can be exported until a human approves.</div>'}</div>
+ ${c&&(c.new.length||c.changed.length||c.removed.length)?`<div class="box"><b>What changed</b><br>New: ${c.new.map(title).join(', ')||'-'}<br>Changed: ${c.changed.map(x=>esc(x.title)+` (${x.hours_before}h→${x.hours_after}h)`).join(', ')||'-'}<br>Removed: ${c.removed.join(', ')||'-'}<br><b class="warn">Quote extra:</b> ${c.extra_quote.map(e=>esc(e.title)+' +'+e.hours+'h').join(', ')||'-'} · net ${c.hours_delta}h</div>`:''}
+ <div class="box"><b>Review notes</b>${v.review_notes.map(n=>`<div class="${n.severity==='blocker'?'bad':n.severity==='warning'?'warn':'mut'}">• ${esc(n.text)}</div>`).join('')||'<div class="mut">none</div>'}</div>
+ <div class="box"><b>Requirements → tasks</b><table><tr><th>Need</th><th>How</th><th>Hours</th></tr>${v.requirements.filter(r=>r.active).map(r=>`<tr><td>${esc(r.title)}${r.vague?'<span class="tag warn">vague</span>':''}</td><td>${ap(r.id).replace('_',' ')}</td><td>${(v.tasks.filter(t=>t.requirement_id===r.id).reduce((a,t)=>a+t.hours_likely,0)*f).toFixed(1)}</td></tr>`).join('')}</table></div>
+ <div class="box"><b>Questions to ask the client</b>${v.questions.map(q=>`<div>• <b>${esc(title(q.requirement_id))}:</b> ${esc(q.question)}</div>`).join('')||'<div class="mut">none</div>'}</div>
+ <div class="box"><b>Proposal draft</b><pre>${esc(v.proposal_md)}</pre></div>`}
+async function act(n,a){const who=$('who').value.trim();let body={};if(a==='approve'){if(!who)return alert('Type your name');body={approved_by:who}}else{const r=prompt('Reason?');if(!r)return;body={reason:r}}
+ let r=await fetch(`/api/projects/${P.id}/versions/${n}/${a}`,{method:'POST',headers:H,body:JSON.stringify(body)});
+ if(r.status===409&&a==='approve'){const j=await r.json();if(confirm('Blockers found:\n'+(j.detail.blockers||[]).map(b=>'- '+b.text).join('\n')+'\nApprove anyway?')){body.acknowledge_blockers=true;r=await fetch(`/api/projects/${P.id}/versions/${n}/approve`,{method:'POST',headers:H,body:JSON.stringify(body)})}}
+ if(!r.ok&&r.status!==409)alert('failed');await open_()}
+plist();
+</script></body></html>

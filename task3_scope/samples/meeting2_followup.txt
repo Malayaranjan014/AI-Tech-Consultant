@@ -1,0 +1,5 @@
+CONSULTANT: Thanks for the call. Last time we said better search, a photo contact form and a new logo.
+CLIENT: Update on that. For search, I now know what I want: sort by distance, with a 10 mile radius filter.
+CLIENT: The logo is already done by my designer, forget the logo.
+CLIENT: New thing: I want members to pay monthly with a card and get a receipt by email. That is important.
+CLIENT: The photo form stays exactly as we said.

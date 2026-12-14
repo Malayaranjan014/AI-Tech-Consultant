@@ -1,0 +1,10 @@
+[
+ {"url":"https://demo.local/refunds","title":"How refunds work","breadcrumb":"Payments > Refunds",
+  "text":"Members can request a refund within 14 days of a charge.\nGo to Admin > Billing > Transactions, open the transaction and click Refund.\nPartial refunds are supported. Refunds go back to the original payment method in 5-10 business days.\nAnnual plans are refunded pro-rata after 14 days only when the business approves a goodwill refund."},
+ {"url":"https://demo.local/cancel","title":"Cancelling a membership","breadcrumb":"Payments > Memberships",
+  "text":"To cancel a membership go to Admin > Members, open the member and choose Cancel Subscription.\nThe member keeps access until the end of the paid period.\n[Screenshot in 'Cancelling a membership'] The Members screen showing a red Cancel Subscription button at the top right of the member profile."},
+ {"url":"https://demo.local/search-settings","title":"Search results settings","breadcrumb":"Design > Search",
+  "text":"Go to Admin > Settings > Search Settings to control how search results are sorted.\nYou can sort by Featured, Newest or Alphabetical, and enable the Radius filter and the Keyword filter.\nSave Changes then clear the cache to see the new order."},
+ {"url":"https://demo.local/custom-fields","title":"Adding custom fields to member profiles","breadcrumb":"Members > Fields",
+  "text":"Open Admin > Members > Profile Fields and click Add Field. Choose a type: text, dropdown, checkbox or file.\nFields can be required at signup and shown on the public profile page."}
+]

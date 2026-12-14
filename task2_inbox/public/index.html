@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Inbox Agent</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--card:#f5f5f7;--acc:#2f5bea;--bd:#ddd;--ok:#15803d;--warn:#b45309;--bad:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#16171a;--fg:#eee;--mut:#9a9aa3;--card:#222428;--bd:#33363c;--acc:#7b9bff;--ok:#4ade80;--warn:#f59e0b;--bad:#f87171}}
+*{box-sizing:border-box}body{font:15px system-ui;background:var(--bg);color:var(--fg);margin:0;display:grid;grid-template-columns:320px 1fr;height:100vh}
+@media(max-width:800px){body{grid-template-columns:1fr;height:auto}}
+aside{border-right:1px solid var(--bd);overflow:auto;padding:10px}main{overflow:auto;padding:16px}
+.item{padding:9px;border-radius:8px;cursor:pointer;margin-bottom:4px}.item:hover,.item.on{background:var(--card)}
+.tag{font-size:11px;border-radius:99px;padding:1px 8px;background:var(--card);color:var(--mut);margin-left:4px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.mut{color:var(--mut);font-size:13px}
+textarea,input{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+textarea{min-height:200px}button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 14px;margin:8px 8px 0 0;cursor:pointer}
+button.alt{background:var(--card);color:var(--fg)}.box{background:var(--card);border-radius:10px;padding:12px;margin:10px 0;white-space:pre-wrap}
+</style></head><body>
+<aside><button onclick="seed()">Load 10 sample emails</button><div class="mut" id="m"></div><div id="list"></div><hr>
+<b>Trust levels</b><div id="auto" class="mut"></div></aside>
+<main id="main"><p class="mut">Pick an email on the left, or load samples. Nothing is sent without you, until a kind of email earns trust.</p></main>
+<script>
+const $=i=>document.getElementById(i),H={'Content-Type':'application/json'};let cur=null,emails=[];
+const esc=s=>{const d=document.createElement('div');d.textContent=s??'';return d.innerHTML};
+async function load(){emails=await (await fetch('/api/emails')).json();
+ $('list').innerHTML=emails.map(e=>`<div class="item ${cur===e.id?'on':''}" onclick="show('${e.id}')"><b>${esc(e.email.subject)}</b><br><span class="mut">${esc(e.email.from.split('<')[0])}</span><span class="tag">${e.classification.category}</span>${e.status==='pending_review'?'<span class="tag warn">review</span>':e.status==='auto_sent'?'<span class="tag ok">auto-sent</span>':'<span class="tag">done</span>'}</div>`).join('');
+ const a=await (await fetch('/api/autonomy')).json(),m=await (await fetch('/api/metrics')).json();
+ $('auto').innerHTML=Object.entries(a.autonomy).map(([k,v])=>`<div>${k}: ${v.enabled?'<span class="ok">AUTO</span>':v.streak+'/'+a.policy.streakToAuto}</div>`).join('')||'none yet';
+ $('m').textContent=`${m.reviewed} reviewed · unchanged ${m.unchangedRate==null?'-':Math.round(m.unchangedRate*100)+'%'} · $${m.llmCostUsd.toFixed(3)}`}
+function show(id){cur=id;const e=emails.find(x=>x.id===id);const f=e.facts;
+ $('main').innerHTML=`<h3>${esc(e.email.subject)}</h3><div class="mut">From ${esc(e.email.from)} · <b>${e.classification.category}</b> · urgency ${e.classification.urgency}${e.classification.risk_flags.length?` · <span class="bad">⚠ ${e.classification.risk_flags.join(', ')}</span>`:''}</div>
+ <div class="box">${esc(e.email.body)}</div>
+ ${f?`<div class="mut">📚 Brain: ${f.available?(f.answerable?'found facts from '+f.sources.map(s=>esc(s.title)).join(', '):'<span class="warn">no answer (expert task #'+f.taskId+')</span>'):'<span class="bad">Brain offline</span>'}</div>`:''}
+ <div class="mut">Why ${e.status==='auto_sent'?'sent automatically':'needs you'}: ${esc(e.autoReason)}${e.isAudit?' · <b>AUDIT sample</b>':''} · confidence ${e.draft.confidence.toFixed(2)} · ${e.promptVersions.draft}, rules v${e.promptVersions.rules}</div>
+ ${e.draft.needs_human_reason?`<div class="warn">Draft says: ${esc(e.draft.needs_human_reason)}</div>`:''}
+ <textarea id="body" ${e.finalBody&&e.status!=='pending_review'?'readonly':''}>${esc(e.finalBody??e.draft.body)}</textarea>
+ ${e.status==='pending_review'?`<button onclick="fb('${e.id}','sent_as_is')">Send as is</button><button class="alt" onclick="fb('${e.id}','edited')">Send my edit</button><button class="alt" onclick="fb('${e.id}','rewrote')">Send my own reply</button>`:`<div class="mut">${e.status}${e.similarity!=null?' · similarity '+e.similarity.toFixed(2):''}</div>`}`;load()}
+async function fb(id,action){const r=await fetch(`/api/emails/${id}/feedback`,{method:'POST',headers:H,body:JSON.stringify({action,finalBody:$('body').value})});if(!r.ok)alert((await r.json()).error);await load();show(id)}
+async function seed(){await fetch('/api/emails/seed',{method:'POST',headers:H,body:JSON.stringify({limit:10})});load()}
+load();
+</script></body></html>

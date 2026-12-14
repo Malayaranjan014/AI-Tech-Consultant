@@ -1,0 +1,8 @@
+.env
+.venv/
+node_modules/
+*.sqlite*
+__pycache__/
+data/state/
+task3_scope/data/
+.pytest_cache/
