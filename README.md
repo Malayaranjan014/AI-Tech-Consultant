@@ -22,3 +22,6 @@ Needs Python 3.11+ and Node 20+. Without a key, Tasks 1 and 2 run in **offline d
 3. http://localhost:8003 → create a project, paste `task3_scope/samples/meeting1_kickoff.txt`, approve, then paste `meeting2_followup.txt`.
 
 Task 1 API docs: http://localhost:8001/docs. Evals: `cd task1_brain && python -m evals.run_evals`, `cd task2_inbox && npm run eval`, `cd task3_scope && python -m evals.run_evals`.
+
+## Documents
+`DESIGN.md` (design and choices) · `EVALS.md` (test cases, models, quality/cost/speed) · `AI_LOG.md` (prompts and one rejection)
